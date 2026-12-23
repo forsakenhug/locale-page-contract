@@ -1,0 +1,14 @@
+# Locale Page Contract
+
+A regression check for lists that sort by language and paginate with a cursor. A query can look sorted on page one and still silently drop or repeat rows if the cursor comparison uses another collation.
+
+Seed a small dataset independently, then record the IDs from each actual page using the same filter, sort direction and snapshot. Do **not** derive the expected rows from the page responses: that would hide missing rows. See `example.json`, which uses Norwegian with Æ, Ø and Å after Z.
+
+```sh
+node locale-page-contract.mjs example.json
+node --test
+```
+
+Node.js 20+ with ICU data for the selected language; no dependencies or network. Exit 0 means the captured list matches the fixture, 1 reports the first mismatch and any missing, duplicate or unexpected IDs, and 2 means the input is invalid. An empty final page is optional. This tool never fetches pages.
+
+The reference uses Node's `Intl.Collator`, ascending labels, then ascending printable ASCII IDs for ties. Set `sensitivity` when your product specifies it. Use curated fixtures and a stable ICU version if your contract depends on fine collation details. Database-specific collations, indexes, descending sorts and changing datasets are not verified. The tests model a cursor mismatch without running any database or upstream application.
