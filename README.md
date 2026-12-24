@@ -12,3 +12,18 @@ node --test
 Node.js 20+ with ICU data for the selected language; no dependencies or network. Exit 0 means the captured list matches the fixture, 1 reports the first mismatch and any missing, duplicate or unexpected IDs, and 2 means the input is invalid. An empty final page is optional. This tool never fetches pages.
 
 The reference uses Node's `Intl.Collator`, ascending labels, then ascending printable ASCII IDs for ties. Set `sensitivity` when your product specifies it. Use curated fixtures and a stable ICU version if your contract depends on fine collation details. Database-specific collations, indexes, descending sorts and changing datasets are not verified. The tests model a cursor mismatch without running any database or upstream application.
+
+## Offset pagination without locale sorting
+
+Use independently seeded IDs in the expected order instead of `locale` and `rows`.
+Optionally record the request offsets alongside the returned pages:
+
+```json
+{"expectedIds":["A","B","C"],"pages":[["A","B"],["C"],[]],"requestOffsets":[0,2,3]}
+```
+
+The same CLI accepts this fixture. Offset checking assumes that each next request
+advances by the **number of rows actually returned**. Do not supply offsets for cursor
+APIs or APIs that explicitly require another stride (for example, fixed-size blocks).
+For a capture starting at a nonzero offset, seed only the corresponding expected rows.
+Record IDs and offsets from local test traffic; no credentials or record contents needed.

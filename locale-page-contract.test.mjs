@@ -52,3 +52,25 @@ test('documented CLI example passes',()=>{
   const r=spawnSync(process.execPath,[script,file],{encoding:'utf8'});
   assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).ok,true);
 });
+
+const offsetCapture={expectedIds:['A','B','C'],pages:[['A','B','C'],['B','C'],['C'],[]],requestOffsets:[0,1,2,3]};
+test('explicit fixture reports overlap and the exact bad Mailchimp advance',()=>{
+  const r=checkPages(offsetCapture);
+  assert.equal(r.ok,false); assert.deepEqual(r.duplicate,['B','C']);
+  assert.deepEqual(r.firstOffsetMismatch,{page:2,expected:3,got:1});
+});
+test('short page advances by returned length and supports a nonzero starting offset',()=>{
+  const r=checkPages({...offsetCapture,pages:[['A','B'],['C'],[]],requestOffsets:[20,22,23]});
+  assert.equal(r.ok,true); assert.equal(r.firstOffsetMismatch,null);
+});
+test('bad offsets are flagged even when all captured rows are correct',()=>{
+  const r=checkPages({...offsetCapture,pages:[['A','B','C'],[]],requestOffsets:[0,1]});
+  assert.equal(r.firstMismatch,null); assert.equal(r.ok,false);
+});
+test('explicit fixture works without offsets and rejects mixed modes',()=>{
+  assert.equal(checkPages({expectedIds:['B','A'],pages:[['B'],['A']]}).ok,true);
+  assert.throws(()=>checkPages({...offsetCapture,locale:'en-US'}),/not both/);
+  assert.throws(()=>checkPages({...offsetCapture,expectedIds:['A','A']}),/Duplicate fixture/);
+  assert.throws(()=>checkPages({...offsetCapture,requestOffsets:[0,-1,2,3]}),/safe request offset/);
+  assert.throws(()=>checkPages({...offsetCapture,requestOffsets:[0,1]}),/safe request offset/);
+});
