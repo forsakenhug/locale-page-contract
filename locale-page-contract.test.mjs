@@ -74,3 +74,30 @@ test('explicit fixture works without offsets and rejects mixed modes',()=>{
   assert.throws(()=>checkPages({...offsetCapture,requestOffsets:[0,-1,2,3]}),/safe request offset/);
   assert.throws(()=>checkPages({...offsetCapture,requestOffsets:[0,1]}),/safe request offset/);
 });
+
+test('keyset: checks a complete descending traversal from observed cursor tokens', () => {
+  const r = checkPages({expectedIds:['C','B','A'],pages:[['C','B'],['A']],requestCursors:[null,'fixture-B'],ended:true});
+  assert.equal(r.ok,true);
+  assert.equal(r.firstCursorRepeat,null);
+});
+
+test('keyset: reports the first repeated cursor without printing its value', () => {
+  const r = checkPages({expectedIds:['A','B','C'],pages:[['A'],['B'],['C']],
+    requestCursors:[null,'private cursor','private cursor'],ended:true});
+  assert.equal(r.ok,false);
+  assert.deepEqual(r.firstCursorRepeat,{firstPage:2,repeatedPage:3});
+  assert.equal(JSON.stringify(r).includes('private cursor'),false);
+});
+
+test('keyset: a complete sample is not a terminated traversal', () => {
+  const r = checkPages({expectedIds:['A'],pages:[['A']],requestCursors:[null],ended:false});
+  assert.equal(r.ok,false);
+  assert.equal(r.ended,false);
+});
+
+test('keyset: rejects invalid or mixed cursor capture', () => {
+  const base = {expectedIds:['A'],pages:[['A']],ended:true,requestCursors:[null]};
+  for (const change of [{ended:undefined},{requestOffsets:[0]},{requestCursors:[undefined]},{requestCursors:[]},
+    {requestCursors:null},{requestCursors:[null,null],pages:[['A'],[]]}])
+    assert.throws(() => checkPages({...base,...change}),TypeError);
+});

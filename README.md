@@ -27,3 +27,27 @@ advances by the **number of rows actually returned**. Do not supply offsets for 
 APIs or APIs that explicitly require another stride (for example, fixed-size blocks).
 For a capture starting at a nonzero offset, seed only the corresponding expected rows.
 Record IDs and offsets from local test traffic; no credentials or record contents needed.
+
+## Cursor coverage
+
+For keyset pagination, record the exact request cursor that produced each
+page, in addition to the IDs. Use null for the first request without a cursor.
+For a structured cursor, serialize its fields consistently. Set ended to true
+only when the application actually reported completion, not when the test
+stopped at its request limit.
+
+```json
+{"expectedIds":["C","B","A"],"pages":[["C","B"],["A"]],"requestCursors":[null,"cursor-after-B"],"ended":true}
+```
+
+The checker reports the first pair of request pages sharing a cursor without
+printing cursor values. It still checks order, missing IDs and duplicates.
+Use a stable synthetic dataset and don't commit live IDs, credentials or
+cursor tokens. This does not sign, decode, or generate cursors.
+
+For [Ambit #733](https://github.com/AsuraAce/ambit/issues/733), running the
+extracted cursor selection and parameterized SQL predicate at d4d8031 against a
+five-row SQLite fixture reproduced missing rows in ascending order and looping
+pages in descending order, both with and without pinned-first sorting. Using the
+full stored sort key with the row ID as tie-breaker passed the same fixture.
+The fixture uses paths as IDs and does not run the desktop app.

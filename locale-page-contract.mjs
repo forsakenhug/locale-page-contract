@@ -9,7 +9,7 @@ export function compareFixtureRows(locale, sensitivity = 'variant') {
 }
 
 /** Compare an independently seeded fixture to the IDs actually returned across pages. */
-export function checkPages({ locale, sensitivity, rows, expectedIds, pages, requestOffsets }) {
+export function checkPages({ locale, sensitivity, rows, expectedIds, pages, requestOffsets, requestCursors, ended }) {
   const explicit = expectedIds !== undefined;
   if (explicit && (rows !== undefined || locale !== undefined || sensitivity !== undefined))
     throw new TypeError('Use expectedIds or the locale fixture, not both');
@@ -20,6 +20,25 @@ export function checkPages({ locale, sensitivity, rows, expectedIds, pages, requ
       (!Array.isArray(requestOffsets) || requestOffsets.length !== pages.length ||
         [...requestOffsets].some(n => !Number.isSafeInteger(n) || n < 0)))
     throw new TypeError('Expected one non-negative safe request offset per page');
+  let firstCursorRepeat = null;
+  if (requestCursors !== undefined) {
+    if (requestOffsets !== undefined || !Array.isArray(requestCursors) ||
+        requestCursors.length !== pages.length || typeof ended !== 'boolean')
+      throw new TypeError('Capture one request cursor per page and whether traversal ended; do not mix with offsets');
+    const cursorPages = new Map();
+    for (const [index, cursor] of requestCursors.entries()) {
+      if (index === 0 && cursor === null) continue;
+      if (typeof cursor !== 'string' || cursor.length === 0)
+        throw new TypeError('Expected a nonempty cursor string (only the initial request may be null)');
+      if (cursorPages.has(cursor)) {
+        firstCursorRepeat ??= { firstPage: cursorPages.get(cursor), repeatedPage: index + 1 };
+      } else {
+        cursorPages.set(cursor, index + 1);
+      }
+    }
+  } else if (ended !== undefined) {
+    throw new TypeError('Supply requestCursors when asserting traversal end');
+  }
   const known = new Set();
   for (const row of explicit ? expectedIds.map(id => ({id, label:''})) : rows) {
     if (!row || typeof row.label !== 'string' || typeof row.id !== 'string' || !/^[\x21-\x7e]+$/.test(row.id))
@@ -54,8 +73,10 @@ export function checkPages({ locale, sensitivity, rows, expectedIds, pages, requ
   }
   const missing = expected.filter(id => !seen.has(id));
   return {
-    ok: firstMismatch === null && firstOffsetMismatch === null && missing.length === 0,
+    ok: firstMismatch === null && firstOffsetMismatch === null &&
+      firstCursorRepeat === null && ended !== false && missing.length === 0,
     ...(requestOffsets ? {firstOffsetMismatch} : {}),
+    ...(requestCursors ? {firstCursorRepeat, ended} : {}),
     firstMismatch, duplicate:[...duplicate], unexpected:[...unexpected], missing,
   };
 }
