@@ -1,0 +1,26 @@
+{
+  "before": {
+    "pages": [
+      "minus1",
+      "zero"
+    ],
+    "status": "done",
+    "errors": {
+      "initial": null,
+      "next": "NEXT_FAILED",
+      "previous": null
+    }
+  },
+  "after": {
+    "pages": [
+      "minus1",
+      "zero"
+    ],
+    "status": "done",
+    "errors": {
+      "initial": null,
+      "next": null,
+      "previous": null
+    }
+  }
+}

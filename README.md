@@ -51,3 +51,18 @@ five-row SQLite fixture reproduced missing rows in ascending order and looping
 pages in descending order, both with and without pinned-first sorting. Using the
 full stored sort key with the row ID as tie-breaker passed the same fixture.
 The fixture uses paths as IDs and does not run the desktop app.
+
+## SSR hydration: keep directional retry state
+
+`node hydration-contract.mjs hydration-example.json` compares independently captured
+server and post-hydration client snapshots. Along with page IDs and status, it
+checks the settled initial, next and previous error slots independently. Capture
+each slot as `null` or a stable synthetic error code. Never include error
+objects, exception messages, response bodies or live page contents.
+
+The example is a synthetic regression fixture for the shape described in
+[effector-refetch #219](https://github.com/Olovyannikov/effector-refetch/issues/219):
+both pages and the aggregate status match, but the next-page retry state is gone.
+It intentionally exits 1 with `errors.next`. This tool checks captures; it does not
+run Effector or validate a serialization codec. Exit 0 means equal, 1 means a
+contract mismatch, and 2 means malformed input.
